@@ -53,15 +53,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class LauncherActivity extends Activity {
-    private static final int BACKGROUND = Color.rgb(246, 247, 241);
-    private static final int SURFACE = Color.WHITE;
-    private static final int SURFACE_LIGHT = Color.rgb(237, 241, 232);
-    private static final int BRAND_DARK = Color.rgb(25, 67, 45);
-    private static final int ACCENT = Color.rgb(48, 113, 70);
-    private static final int ACCENT_LIGHT = Color.rgb(223, 237, 220);
-    private static final int TEXT = Color.rgb(31, 51, 39);
-    private static final int MUTED = Color.rgb(105, 119, 108);
-    private static final int DANGER = Color.rgb(167, 63, 54);
+    private static final int BACKGROUND = Color.rgb(23, 26, 23);
+    private static final int SURFACE = Color.rgb(32, 36, 32);
+    private static final int SURFACE_LIGHT = Color.rgb(23, 27, 24);
+    private static final int BRAND_DARK = Color.rgb(17, 20, 17);
+    private static final int ACCENT = Color.rgb(118, 151, 122);
+    private static final int ACCENT_DARK = Color.rgb(48, 70, 52);
+    private static final int ACCENT_LIGHT = Color.rgb(32, 43, 34);
+    private static final int GOLD = Color.rgb(215, 188, 103);
+    private static final int TEXT = Color.rgb(237, 240, 233);
+    private static final int MUTED = Color.rgb(163, 170, 161);
+    private static final int DANGER = Color.rgb(200, 121, 112);
+    private static final int GLASS_EDGE = Color.argb(38, 232, 241, 229);
     private static final String[] SECTIONS = {
             "Inicio", "Balones", "Préstamos", "Agenda", "Deportes", "Administrar"
     };
@@ -129,7 +132,7 @@ public final class LauncherActivity extends Activity {
         logoParams.bottomMargin = dp(18);
         content.addView(logo, logoParams);
 
-        TextView eyebrow = label("PIO XII  ·  DEPORTES", 13, ACCENT, true);
+        TextView eyebrow = label("PIO XII  ·  DEPORTES", 13, GOLD, true);
         eyebrow.setGravity(Gravity.CENTER);
         content.addView(eyebrow);
         TextView welcome = label("Tu colegio,\nen movimiento.", 31, TEXT, true);
@@ -249,7 +252,7 @@ public final class LauncherActivity extends Activity {
         logoParams.bottomMargin = dp(18);
         content.addView(logo, logoParams);
 
-        TextView eyebrow = label("PIO XII  ·  DEPORTES", 13, ACCENT, true);
+        TextView eyebrow = label("PIO XII  ·  DEPORTES", 13, GOLD, true);
         eyebrow.setGravity(Gravity.CENTER);
         content.addView(eyebrow);
         TextView title = label("Crear cuenta", 28, TEXT, true);
@@ -382,14 +385,14 @@ public final class LauncherActivity extends Activity {
         LinearLayout header = horizontal();
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(16), dp(12), dp(12), dp(12));
-        header.setBackground(gradient(BRAND_DARK, ACCENT, 0));
+        header.setBackground(gradient(BRAND_DARK, ACCENT_DARK, 0));
         ImageView logo = logoImage();
         header.addView(logo, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         LinearLayout brand = vertical();
         brand.setPadding(dp(10), 0, 0, 0);
-        brand.addView(label("PIO XII", 16, Color.WHITE, true));
-        TextView product = label("DEPORTES", 10, Color.rgb(208, 228, 205), true);
+        brand.addView(label("PIO XII", 16, TEXT, true));
+        TextView product = label("DEPORTES", 10, GOLD, true);
         product.setLetterSpacing(0.12f);
         brand.addView(product);
         header.addView(brand, new LinearLayout.LayoutParams(0,
@@ -553,13 +556,13 @@ public final class LauncherActivity extends Activity {
         LinearLayout hero = horizontal();
         hero.setGravity(Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(18), dp(18), dp(14), dp(18));
-        hero.setBackground(gradient(BRAND_DARK, ACCENT, 22));
+        hero.setBackground(gradient(BRAND_DARK, ACCENT_DARK, 22));
         hero.setElevation(dp(4));
 
         LinearLayout copy = vertical();
         copy.addView(label("PIO XII  ·  ESPACIO DEPORTIVO", 11,
                 Color.rgb(211, 231, 205), true));
-        TextView title = label("Todo listo\npara jugar.", 25, Color.WHITE, true);
+        TextView title = label("Todo listo\npara jugar.", 25, TEXT, true);
         LinearLayout.LayoutParams titleParams = wrap();
         titleParams.topMargin = dp(7);
         copy.addView(title, titleParams);
@@ -1407,12 +1410,17 @@ public final class LauncherActivity extends Activity {
         for (int i = 0; i < page.getChildCount(); i++) {
             View child = page.getChildAt(i);
             child.setAlpha(0f);
-            child.setTranslationY(dp(9));
+            child.setTranslationY(dp(18));
+            child.setScaleX(0.97f);
+            child.setScaleY(0.97f);
             child.animate()
                     .alpha(1f)
                     .translationY(0)
-                    .setStartDelay(Math.min(i * 28L, 168L))
-                    .setDuration(240)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setStartDelay(Math.min(i * 34L, 272L))
+                    .setDuration(380)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(0.55f))
                     .start();
         }
     }
@@ -1563,8 +1571,13 @@ public final class LauncherActivity extends Activity {
 
     private LinearLayout heading(String title, String subtitle) {
         LinearLayout block = vertical();
+        TextView eyebrow = label("PIO XII  ·  DEPORTES", 10, GOLD, true);
+        eyebrow.setLetterSpacing(0.12f);
+        block.addView(eyebrow);
         TextView heading = label(title, 25, TEXT, true);
-        block.addView(heading);
+        LinearLayout.LayoutParams headingParams = wrap();
+        headingParams.topMargin = dp(5);
+        block.addView(heading, headingParams);
         TextView detail = label(subtitle, 14, MUTED, false);
         LinearLayout.LayoutParams params = wrap();
         params.topMargin = dp(5);
@@ -1577,6 +1590,12 @@ public final class LauncherActivity extends Activity {
 
     private TextView sectionTitle(String value) {
         TextView title = label(value, 18, TEXT, true);
+        GradientDrawable marker = new GradientDrawable();
+        marker.setColor(ACCENT);
+        marker.setCornerRadius(dp(2));
+        marker.setSize(dp(3), dp(18));
+        title.setCompoundDrawables(marker, null, null, null);
+        title.setCompoundDrawablePadding(dp(9));
         LinearLayout.LayoutParams params = matchWrap();
         params.topMargin = dp(22);
         params.bottomMargin = dp(10);
@@ -1589,7 +1608,7 @@ public final class LauncherActivity extends Activity {
         panel.setPadding(dp(12), dp(14), dp(12), dp(14));
         panel.setBackground(surface(SURFACE, 18));
         panel.setElevation(dp(2));
-        panel.addView(label(value, 23, ACCENT, true));
+        panel.addView(label(value, 23, GOLD, true));
         panel.addView(label(title, 12, MUTED, false));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
@@ -1661,6 +1680,10 @@ public final class LauncherActivity extends Activity {
         field.setInputType(inputType);
         field.setPadding(dp(14), dp(10), dp(14), dp(10));
         field.setBackground(surface(SURFACE_LIGHT, 14));
+        field.setOnFocusChangeListener((view, focused) -> {
+            GradientDrawable background = (GradientDrawable) view.getBackground();
+            background.setStroke(dp(1), focused ? ACCENT : GLASS_EDGE);
+        });
         return field;
     }
 
@@ -1669,13 +1692,26 @@ public final class LauncherActivity extends Activity {
         button.setText(title);
         button.setTextSize(14);
         button.setAllCaps(false);
-        button.setTextColor(secondary ? TEXT : Color.WHITE);
-        int fill = secondary ? SURFACE_LIGHT : ACCENT;
+        button.setTextColor(TEXT);
+        int fill = secondary ? SURFACE_LIGHT : ACCENT_DARK;
         button.setBackground(ripple(fill, 14,
-                secondary ? Color.rgb(215, 225, 214) : Color.rgb(34, 88, 52)));
+                secondary ? Color.rgb(64, 75, 65) : Color.rgb(72, 98, 76)));
         button.setMinHeight(dp(44));
         button.setPadding(dp(14), dp(6), dp(14), dp(6));
-        button.setElevation(dp(1));
+        button.setElevation(dp(3));
+        button.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                view.animate().cancel();
+                view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(85).start();
+            } else if (action == android.view.MotionEvent.ACTION_UP
+                    || action == android.view.MotionEvent.ACTION_CANCEL) {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f))
+                        .start();
+            }
+            return false;
+        });
         return button;
     }
 
@@ -1694,6 +1730,14 @@ public final class LauncherActivity extends Activity {
                 dp(22), dp(22), Gravity.CENTER);
         iconFrame.addView(image, imageParams);
         item.addView(iconFrame, new LinearLayout.LayoutParams(dp(42), dp(34)));
+        if (selected) {
+            iconFrame.setScaleX(0.78f);
+            iconFrame.setScaleY(0.78f);
+            iconFrame.setAlpha(0.7f);
+            iconFrame.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(420)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.5f))
+                    .start();
+        }
 
         TextView caption = label(title, 10, selected ? ACCENT : MUTED, selected);
         caption.setGravity(Gravity.CENTER);
@@ -1701,7 +1745,7 @@ public final class LauncherActivity extends Activity {
         captionParams.topMargin = dp(2);
         item.addView(caption, captionParams);
         item.setForeground(new RippleDrawable(
-                ColorStateList.valueOf(0x24307146), null, null));
+                ColorStateList.valueOf(Color.argb(42, 118, 151, 122)), null, null));
         return item;
     }
 
@@ -1730,10 +1774,23 @@ public final class LauncherActivity extends Activity {
     }
 
     private GradientDrawable surface(int color, int radius) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
+        int highlight = lighten(color, 0.1f);
+        GradientDrawable drawable = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{
+                        Color.argb(
+                                246,
+                                Color.red(highlight),
+                                Color.green(highlight),
+                                Color.blue(highlight)),
+                        Color.argb(
+                                238,
+                                Color.red(color),
+                                Color.green(color),
+                                Color.blue(color))
+                });
         drawable.setCornerRadius(dp(radius));
-        drawable.setStroke(dp(1), Color.rgb(229, 234, 226));
+        drawable.setStroke(dp(1), GLASS_EDGE);
         return drawable;
     }
 
@@ -1741,7 +1798,15 @@ public final class LauncherActivity extends Activity {
         GradientDrawable drawable = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR, new int[]{start, end});
         drawable.setCornerRadius(dp(radius));
+        drawable.setStroke(dp(1), GLASS_EDGE);
         return drawable;
+    }
+
+    private int lighten(int color, float amount) {
+        return Color.rgb(
+                Math.min(255, Math.round(Color.red(color) * (1f - amount) + 255 * amount)),
+                Math.min(255, Math.round(Color.green(color) * (1f - amount) + 255 * amount)),
+                Math.min(255, Math.round(Color.blue(color) * (1f - amount) + 255 * amount)));
     }
 
     private RippleDrawable ripple(int color, int radius, int rippleColor) {

@@ -11,16 +11,22 @@
   --surface: #202420;
   --surface-raised: #292e29;
   --line: #353c35;
+  --green-glow: rgba(118, 151, 122, 0.16);
+  --gold-glow: rgba(215, 188, 103, 0.08);
 }
 
 .stApp {
-  background: var(--paper);
+  background:
+    radial-gradient(ellipse at 82% 0%, var(--green-glow), transparent 34rem),
+    radial-gradient(ellipse at 14% 48%, var(--gold-glow), transparent 30rem),
+    linear-gradient(145deg, #191d19 0%, var(--paper) 48%, #141714 100%);
   color: var(--ink);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 [data-testid="stHeader"] {
-  background: rgba(23, 26, 23, 0.96);
+  background: rgba(23, 26, 23, 0.78);
+  backdrop-filter: blur(14px);
 }
 
 [data-testid="stAppViewContainer"],
@@ -35,7 +41,9 @@
 }
 
 [data-testid="stSidebar"] {
-  background: var(--sidebar);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(118, 151, 122, 0.09), transparent 24rem),
+    linear-gradient(180deg, #141814 0%, var(--sidebar) 58%);
   border-right: 1px solid var(--line);
 }
 
@@ -63,11 +71,12 @@
   width: 42px;
   height: 42px;
   place-items: center;
-  border: 1px solid var(--green);
-  border-radius: 9px;
-  background: var(--green-soft);
-  color: #b6d2b8;
+  border: 1px solid rgba(164, 198, 166, 0.55);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #354d39, #202b22 72%);
+  color: #d3e4d3;
   font: 800 21px system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 5px 18px rgba(0, 0, 0, 0.2);
 }
 
 .brand-mark strong,
@@ -152,7 +161,7 @@
   border: 1px solid var(--line);
   border-left: 3px solid var(--yellow);
   border-radius: 7px;
-  background: #191d19;
+  background: linear-gradient(135deg, rgba(215, 188, 103, 0.07), transparent 70%), #191d19;
   color: var(--ink);
   font-size: 11px;
   line-height: 1.8;
@@ -169,11 +178,12 @@
   margin-right: 8px;
   border-radius: 50%;
   background: var(--green);
+  box-shadow: 0 0 0 3px rgba(118, 151, 122, 0.12), 0 0 12px rgba(118, 151, 122, 0.52);
 }
 
 .page-kicker,
 .section-eyebrow {
-  color: var(--yellow);
+  color: #e4ce86;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.15em;
@@ -182,10 +192,13 @@
 h1 {
   margin-top: 0.8rem !important;
   margin-bottom: 0.35rem !important;
-  color: var(--ink) !important;
+  background: linear-gradient(105deg, #f1f2eb 12%, #d7e2d2 60%, #ddc982 100%);
+  background-clip: text;
+  color: transparent !important;
   font-size: clamp(2rem, 3.5vw, 3rem) !important;
   font-weight: 720 !important;
   letter-spacing: -0.04em !important;
+  -webkit-background-clip: text;
 }
 
 h2,
@@ -209,10 +222,28 @@ h4 {
   min-height: 108px;
   padding: 1rem 1.1rem;
   border: 1px solid var(--line);
-  border-top: 2px solid var(--green);
-  border-radius: 9px;
-  background: var(--surface);
-  box-shadow: none;
+  border-top: 2px solid #8dac90;
+  border-radius: 12px;
+  background:
+    linear-gradient(135deg, rgba(118, 151, 122, 0.11), transparent 58%),
+    linear-gradient(155deg, #252b25, var(--surface) 72%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  animation: card-arrive 520ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+[data-testid="stMetric"]:hover {
+  border-color: #4a584a;
+  border-top-color: #a4c6a6;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2), 0 0 24px rgba(118, 151, 122, 0.07);
+}
+
+[data-testid="stMetric"]:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+[data-testid="stMetric"]:nth-child(3) {
+  animation-delay: 140ms;
 }
 
 [data-testid="stMetricLabel"] p {
@@ -224,9 +255,12 @@ h4 {
 }
 
 [data-testid="stMetricValue"] {
-  color: var(--yellow);
+  background: linear-gradient(100deg, #eed98c, #c8d8ba);
+  background-clip: text;
+  color: transparent;
   font-size: 28px;
   font-weight: 700;
+  -webkit-background-clip: text;
 }
 
 .section-heading {
@@ -236,7 +270,8 @@ h4 {
   gap: 1rem;
   margin: 2.4rem 0 0.9rem;
   padding-bottom: 0.65rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid transparent;
+  background: linear-gradient(90deg, rgba(118, 151, 122, 0.42), rgba(215, 188, 103, 0.18), transparent 78%) left bottom / 100% 1px no-repeat;
 }
 
 .section-heading h2 {
@@ -262,10 +297,16 @@ h4 {
   padding: 12px 15px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--red);
-  border-radius: 7px;
-  background: var(--surface);
+  border-radius: 9px;
+  background: linear-gradient(105deg, rgba(200, 121, 112, 0.08), transparent 58%), var(--surface);
   color: var(--muted);
   font-size: 13px;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.loan-row:hover {
+  border-color: #55403d;
+  border-left-color: #e09388;
 }
 
 .loan-row strong,
@@ -282,20 +323,21 @@ h4 {
   max-width: 720px;
   padding: 1.25rem;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
-  box-shadow: none;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(118, 151, 122, 0.07), transparent 42%), var(--surface);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.025);
 }
 
 [data-testid="stTextInput"] input,
 [data-testid="stTextArea"] textarea,
 [data-testid="stSelectbox"] [data-baseweb="select"] > div {
   min-height: 44px;
-  border: 1px solid #444c45;
-  border-radius: 7px;
-  background: #171b18;
+  border: 1px solid #465047;
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(118, 151, 122, 0.035), transparent 65%), #171b18;
   color: var(--ink);
   font-family: inherit;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 [data-testid="stTextInput"] input:focus,
@@ -328,10 +370,12 @@ h4 {
 
 [data-testid="stTabs"] [role="tab"] {
   color: var(--muted);
+  transition: color 160ms ease;
 }
 
 [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
   color: var(--yellow);
+  text-shadow: 0 0 18px rgba(215, 188, 103, 0.2);
 }
 
 [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
@@ -342,11 +386,11 @@ h4 {
 [data-testid="stDownloadButton"] button,
 [data-testid="stFormSubmitButton"] button {
   min-height: 42px;
-  border: 1px solid #65866a !important;
-  border-radius: 7px !important;
-  background: #304634 !important;
+  border: 1px solid #6f9273 !important;
+  border-radius: 8px !important;
+  background: linear-gradient(115deg, #3c5941, #2d4231 68%, #354934) !important;
   color: #eef3eb !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.12) !important;
   filter: none !important;
   font-family: inherit !important;
   font-size: 13px !important;
@@ -358,10 +402,10 @@ h4 {
 [data-testid="stButton"] button:hover,
 [data-testid="stDownloadButton"] button:hover,
 [data-testid="stFormSubmitButton"] button:hover {
-  border-color: #78977b !important;
-  background: #3a5540 !important;
+  border-color: #9cbb9f !important;
+  background: linear-gradient(115deg, #496a4e, #38543d 68%, #405b43) !important;
   color: #fff !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 5px 16px rgba(0, 0, 0, 0.18), 0 0 20px rgba(118, 151, 122, 0.1) !important;
   filter: none !important;
   transform: none !important;
 }
@@ -369,7 +413,7 @@ h4 {
 [data-testid="stButton"] button:active,
 [data-testid="stDownloadButton"] button:active,
 [data-testid="stFormSubmitButton"] button:active {
-  background: #293d2d !important;
+  background: linear-gradient(115deg, #2c4030, #26382a) !important;
   box-shadow: none !important;
   filter: none !important;
   transform: none !important;
@@ -394,20 +438,23 @@ h4 {
 
 [data-testid="stAlert"] {
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  border-radius: 9px;
+  background: linear-gradient(120deg, rgba(118, 151, 122, 0.06), transparent 70%), var(--surface);
   color: var(--ink);
 }
 
 [data-testid="stDataFrame"] {
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #3b443c;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
 }
 
 .page-footer {
   margin-top: 3rem;
   padding-top: 1rem;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid transparent;
+  background: linear-gradient(90deg, rgba(118, 151, 122, 0.38), rgba(215, 188, 103, 0.14), transparent 72%) left top / 100% 1px no-repeat;
   color: var(--muted);
   font-size: 11px;
 }
@@ -416,6 +463,17 @@ h4 {
   color: var(--yellow);
   font-weight: 700;
   letter-spacing: 0.08em;
+}
+
+@keyframes card-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (max-width: 760px) {
@@ -427,5 +485,16 @@ h4 {
     align-items: start;
     flex-direction: column;
     gap: 0.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

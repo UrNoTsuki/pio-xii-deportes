@@ -127,7 +127,7 @@
   color: #c8cec7;
   outline: none !important;
   box-shadow: none !important;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
 [data-testid="stSidebar"] [data-testid="stRadioOption"]:hover {
@@ -137,7 +137,7 @@
 
 [data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) {
   border-left-color: var(--green) !important;
-  background: var(--green-soft);
+  background: linear-gradient(100deg, rgba(118, 151, 122, 0.19), rgba(118, 151, 122, 0.04));
   color: #c1d9c3;
 }
 
@@ -181,12 +181,26 @@
   box-shadow: 0 0 0 3px rgba(118, 151, 122, 0.12), 0 0 12px rgba(118, 151, 122, 0.52);
 }
 
+.brand-mark:hover .brand-icon {
+  border-color: #b6d2b8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 24px rgba(118, 151, 122, 0.24);
+  transform: rotate(-4deg) scale(1.04);
+}
+
+.brand-icon {
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
 .page-kicker,
 .section-eyebrow {
   color: #e4ce86;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.15em;
+}
+
+.page-kicker {
+  animation: card-arrive 420ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
 }
 
 h1 {
@@ -199,6 +213,7 @@ h1 {
   font-weight: 720 !important;
   letter-spacing: -0.04em !important;
   -webkit-background-clip: text;
+  animation: card-arrive 460ms cubic-bezier(0.2, 0.7, 0.25, 1) 50ms both;
 }
 
 h2,
@@ -216,6 +231,7 @@ h4 {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.65;
+  animation: card-arrive 460ms cubic-bezier(0.2, 0.7, 0.25, 1) 100ms both;
 }
 
 [data-testid="stMetric"] {
@@ -272,6 +288,7 @@ h4 {
   padding-bottom: 0.65rem;
   border-bottom: 1px solid transparent;
   background: linear-gradient(90deg, rgba(118, 151, 122, 0.42), rgba(215, 188, 103, 0.18), transparent 78%) left bottom / 100% 1px no-repeat;
+  animation: card-arrive 420ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
 }
 
 .section-heading h2 {
@@ -326,6 +343,12 @@ h4 {
   border-radius: 12px;
   background: linear-gradient(145deg, rgba(118, 151, 122, 0.07), transparent 42%), var(--surface);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+[data-testid="stForm"]:hover {
+  border-color: #465447;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 [data-testid="stTextInput"] input,
@@ -370,7 +393,7 @@ h4 {
 
 [data-testid="stTabs"] [role="tab"] {
   color: var(--muted);
-  transition: color 160ms ease;
+  transition: color 160ms ease, text-shadow 160ms ease;
 }
 
 [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
@@ -396,7 +419,7 @@ h4 {
   font-size: 13px !important;
   font-weight: 650 !important;
   transform: none !important;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
 }
 
 [data-testid="stButton"] button:hover,
@@ -443,6 +466,14 @@ h4 {
   color: var(--ink);
 }
 
+[data-testid="stToast"] {
+  border: 1px solid rgba(141, 172, 144, 0.62);
+  border-radius: 12px;
+  background: linear-gradient(125deg, rgba(118, 151, 122, 0.2), transparent 72%), #202820;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34), 0 0 28px rgba(118, 151, 122, 0.1);
+  animation: toast-arrive 280ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
 [data-testid="stDataFrame"] {
   overflow: hidden;
   border: 1px solid #3b443c;
@@ -473,6 +504,17 @@ h4 {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes toast-arrive {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 

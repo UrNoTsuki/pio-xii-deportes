@@ -310,6 +310,16 @@ def reportar_error(accion: str, error: Exception) -> None:
         raise error
 
 
+def notificar_exito(mensaje: str) -> None:
+    st.session_state["aviso_exito_pendiente"] = mensaje
+
+
+def mostrar_aviso_exito() -> None:
+    mensaje = st.session_state.pop("aviso_exito_pendiente", None)
+    if mensaje:
+        st.toast(mensaje, icon="✅")
+
+
 def obtener_inventario(cliente: Client) -> list[dict]:
     try:
         respuesta = (
@@ -363,7 +373,7 @@ def crear_evento_calendario(
     except (APIError, httpx.HTTPError) as error:
         reportar_error("guardar el evento", error)
         return False
-    st.success("Evento agregado al calendario.")
+    notificar_exito("Evento agregado al calendario.")
     return True
 
 
@@ -385,7 +395,7 @@ def cancelar_evento_calendario(
     if not respuesta.data:
         st.error("No se canceló el evento. Solo puedes cancelar tus propios eventos.")
         return False
-    st.success("Evento cancelado.")
+    notificar_exito("Evento cancelado.")
     return True
 
 
@@ -435,7 +445,7 @@ def crear_partido_tarde_deportiva(
     except (APIError, httpx.HTTPError) as error:
         reportar_error("guardar el partido", error)
         return False
-    st.success("Partido agregado a Tarde Deportiva.")
+    notificar_exito("Partido agregado a Tarde Deportiva.")
     return True
 
 
@@ -456,7 +466,7 @@ def guardar_resultado_tarde_deportiva(
     if not respuesta.data:
         st.error("No se guardó el resultado.")
         return False
-    st.success("Resultado guardado.")
+    notificar_exito("Resultado guardado.")
     return True
 
 
@@ -475,7 +485,7 @@ def eliminar_partido_tarde_deportiva(cliente: Client, match_id: str) -> bool:
     if not respuesta.data:
         st.error("No se eliminó el partido.")
         return False
-    st.success("Partido eliminado.")
+    notificar_exito("Partido eliminado.")
     return True
 
 
@@ -515,7 +525,9 @@ def actualizar_prestamo(
             .execute()
         )
         if respuesta.data:
-            st.success(f"Préstamo registrado: {codigo_balon} para {nombre_estudiante}.")
+            notificar_exito(
+                f"Préstamo registrado: {codigo_balon} para {nombre_estudiante}."
+            )
             return True
 
         consulta = (
@@ -550,7 +562,7 @@ def actualizar_devolucion(cliente: Client, codigo_balon: str) -> bool:
             .execute()
         )
         if respuesta.data:
-            st.success(f"Devolución registrada: {codigo_balon} está disponible.")
+            notificar_exito(f"Devolución registrada: {codigo_balon} está disponible.")
             return True
 
         consulta = (
@@ -582,7 +594,7 @@ def agregar_balones(cliente: Client, codigos: list[str]) -> bool:
     if len(respuesta.data or []) != len(codigos):
         st.error("No se pudieron confirmar todos los balones agregados.")
         return False
-    st.success(f"Se agregaron {len(codigos)} balón(es) al inventario.")
+    notificar_exito(f"Se agregaron {len(codigos)} balón(es) al inventario.")
     return True
 
 
@@ -602,7 +614,7 @@ def cambiar_codigo(cliente: Client, codigo_actual: str, codigo_nuevo: str) -> bo
     if not respuesta.data:
         st.error("No se pudo cambiar el código. Confirma que el balón siga disponible.")
         return False
-    st.success(f"Código actualizado: {codigo_actual} → {codigo_nuevo}.")
+    notificar_exito(f"Código actualizado: {codigo_actual} → {codigo_nuevo}.")
     return True
 
 
@@ -622,7 +634,7 @@ def eliminar_balon(cliente: Client, codigo_balon: str) -> bool:
     if not respuesta.data:
         st.error("No se eliminó: el balón puede estar prestado o ya no existir.")
         return False
-    st.success(f"El balón {codigo_balon} se eliminó del inventario.")
+    notificar_exito(f"El balón {codigo_balon} se eliminó del inventario.")
     return True
 
 
@@ -1246,6 +1258,7 @@ prestados = [balon for balon in inventario if balon.get("disponible") is False]
 eventos_calendario = obtener_eventos_calendario(supabase)
 partidos_tarde_deportiva = obtener_partidos_tarde_deportiva(supabase)
 usuario_id = str(st.session_state["supabase_user_id"])
+mostrar_aviso_exito()
 
 with st.sidebar:
     st.markdown(

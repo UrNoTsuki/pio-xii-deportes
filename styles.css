@@ -127,18 +127,20 @@
   color: #c8cec7;
   outline: none !important;
   box-shadow: none !important;
-  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  transition: background 220ms ease, border-color 220ms ease, box-shadow 220ms ease, color 220ms ease;
 }
 
 [data-testid="stSidebar"] [data-testid="stRadioOption"]:hover {
   background: #1b201c;
   color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(118, 151, 122, 0.1);
 }
 
 [data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) {
   border-left-color: var(--green) !important;
   background: linear-gradient(100deg, rgba(118, 151, 122, 0.19), rgba(118, 151, 122, 0.04));
   color: #c1d9c3;
+  box-shadow: inset 0 0 0 1px rgba(118, 151, 122, 0.08);
 }
 
 [data-testid="stSidebar"] [data-testid="stRadioOption"]:focus,
@@ -165,6 +167,7 @@
   color: var(--ink);
   font-size: 11px;
   line-height: 1.8;
+  animation: card-arrive 480ms cubic-bezier(0.2, 0.7, 0.25, 1) 160ms both;
 }
 
 .sidebar-note small {
@@ -235,6 +238,8 @@ h4 {
 }
 
 [data-testid="stMetric"] {
+  position: relative;
+  overflow: hidden;
   min-height: 108px;
   padding: 1rem 1.1rem;
   border: 1px solid var(--line);
@@ -245,13 +250,24 @@ h4 {
     linear-gradient(155deg, #252b25, var(--surface) 72%);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.025);
   animation: card-arrive 520ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
-  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+[data-testid="stMetric"]::after {
+  position: absolute;
+  inset: -65% -45%;
+  background: linear-gradient(105deg, transparent 42%, rgba(226, 238, 218, 0.09) 50%, transparent 58%);
+  content: "";
+  pointer-events: none;
+  transform: translateX(-80%) rotate(8deg);
+  animation: metric-sheen 1.15s ease-out 180ms both;
 }
 
 [data-testid="stMetric"]:hover {
   border-color: #4a584a;
   border-top-color: #a4c6a6;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2), 0 0 24px rgba(118, 151, 122, 0.07);
+  transform: translateY(-2px);
 }
 
 [data-testid="stMetric"]:nth-child(2) {
@@ -464,6 +480,7 @@ h4 {
   border-radius: 9px;
   background: linear-gradient(120deg, rgba(118, 151, 122, 0.06), transparent 70%), var(--surface);
   color: var(--ink);
+  animation: card-arrive 380ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
 }
 
 [data-testid="stToast"] {
@@ -479,6 +496,15 @@ h4 {
   border: 1px solid #3b443c;
   border-radius: 10px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+}
+
+[data-testid="stExpander"] {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+[data-testid="stExpander"]:hover {
+  border-color: #465447;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 
 .page-footer {
@@ -515,6 +541,15 @@ h4 {
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes metric-sheen {
+  from {
+    transform: translateX(-80%) rotate(8deg);
+  }
+  to {
+    transform: translateX(80%) rotate(8deg);
   }
 }
 

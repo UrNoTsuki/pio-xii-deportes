@@ -85,8 +85,8 @@ android {
         applicationId 'com.UrNoTsuki.PIOXII'
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
 
         resValue 'string', 'appName', 'Pio XII Deportes'
         buildConfigField 'String', 'SUPABASE_URL', groovy.json.JsonOutput.toJson(supabaseUrl)

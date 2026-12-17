@@ -124,6 +124,8 @@ def limpiar_sesion() -> None:
     st.session_state.pop("supabase_access_token", None)
     st.session_state.pop("supabase_refresh_token", None)
     st.session_state.pop("supabase_user_id", None)
+    st.session_state.pop("tutorial_pendiente", None)
+    st.session_state.pop("tutorial_paso", None)
 
 
 def aplicar_token_usuario(cliente: Client, access_token: str) -> None:
@@ -259,8 +261,12 @@ def mostrar_login(cliente: Client) -> None:
                         st.error("No se pudo conectar con el servicio de autenticación.")
                     else:
                         if guardar_sesion_usuario(respuesta):
+                            st.session_state["tutorial_pendiente"] = True
+                            st.session_state["tutorial_paso"] = 0
                             st.rerun()
                         else:
+                            st.session_state["tutorial_pendiente"] = True
+                            st.session_state["tutorial_paso"] = 0
                             st.success(
                                 "Cuenta creada. Revisa tu correo para confirmar "
                                 "la cuenta y luego inicia sesión."
@@ -287,6 +293,8 @@ def mostrar_login(cliente: Client) -> None:
                     st.error("No se pudo conectar con el servicio de autenticación.")
                 else:
                     if guardar_sesion_usuario(respuesta):
+                        st.session_state["tutorial_pendiente"] = True
+                        st.session_state["tutorial_paso"] = 0
                         st.rerun()
                     else:
                         st.error("Supabase no creó una sesión de invitado.")
@@ -318,6 +326,60 @@ def mostrar_aviso_exito() -> None:
     mensaje = st.session_state.pop("aviso_exito_pendiente", None)
     if mensaje:
         st.toast(mensaje, icon="✅")
+
+
+@st.dialog("Guía rápida de Pio XII Deportes", width="large")
+def mostrar_tutorial() -> None:
+    pasos = [
+        (
+            "Bienvenido",
+            "Usa este sistema para controlar los balones, préstamos, devoluciones, "
+            "el calendario y la Tarde Deportiva.",
+        ),
+        (
+            "Revisa el inventario",
+            "Abre **Inventario** para buscar balones, ver si están disponibles "
+            "y descargar una copia de los resultados.",
+        ),
+        (
+            "Registra préstamos",
+            "En **Nuevo préstamo** elige un balón disponible y escribe el nombre "
+            "de la persona que lo recibe.",
+        ),
+        (
+            "Registra devoluciones",
+            "En **Devolución** selecciona el balón que vuelve y confirma la entrega "
+            "para marcarlo como disponible.",
+        ),
+        (
+            "Usa el calendario y las actividades",
+            "Consulta eventos en **Calendario de profesores** y organiza los partidos "
+            "de **Tarde Deportiva** desde el menú.",
+        ),
+    ]
+
+    paso = int(st.session_state.get("tutorial_paso", 0))
+    paso = max(0, min(paso, len(pasos) - 1))
+    titulo, descripcion = pasos[paso]
+
+    st.progress((paso + 1) / len(pasos), text=f"Paso {paso + 1} de {len(pasos)}")
+    st.markdown(f"### {titulo}")
+    st.markdown(descripcion)
+
+    anterior_col, siguiente_col = st.columns(2)
+    with anterior_col:
+        if paso > 0 and st.button("Anterior", use_container_width=True):
+            st.session_state["tutorial_paso"] = paso - 1
+            st.rerun()
+    with siguiente_col:
+        if paso < len(pasos) - 1:
+            if st.button("Siguiente", type="primary", use_container_width=True):
+                st.session_state["tutorial_paso"] = paso + 1
+                st.rerun()
+        elif st.button("Entendido", type="primary", use_container_width=True):
+            st.session_state.pop("tutorial_pendiente", None)
+            st.session_state.pop("tutorial_paso", None)
+            st.rerun()
 
 
 def obtener_inventario(cliente: Client) -> list[dict]:
@@ -1252,6 +1314,9 @@ if not autenticar_sesion(supabase):
     mostrar_login(supabase)
     st.stop()
 
+if st.session_state.get("tutorial_pendiente", False):
+    mostrar_tutorial()
+
 inventario = obtener_inventario(supabase)
 disponibles = [balon for balon in inventario if balon.get("disponible") is True]
 prestados = [balon for balon in inventario if balon.get("disponible") is False]
@@ -1276,6 +1341,22 @@ with st.sidebar:
         label_visibility="collapsed",
         key="navegacion",
     )
+    st.markdown(
+        '<div class="tip-section">'
+        '<div class="tip-section-title">Consejos rápidos</div>'
+        '<div class="tip-item"><strong>Busca antes de prestar</strong>'
+        '<span>Comprueba que el balón esté disponible.</span></div>'
+        '<div class="tip-item"><strong>Escribe nombres completos</strong>'
+        '<span>Así será más fácil localizar un préstamo.</span></div>'
+        '<div class="tip-item"><strong>Confirma la devolución</strong>'
+        '<span>No olvides marcar el balón como disponible.</span></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    if st.button("Ver tutorial", use_container_width=True):
+        st.session_state["tutorial_pendiente"] = True
+        st.session_state["tutorial_paso"] = 0
+        st.rerun()
     st.markdown(
         f'<div class="sidebar-note"><span class="live-dot"></span>'
         f"{len(disponibles)} disponibles · {len(prestados)} prestados"

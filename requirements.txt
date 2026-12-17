@@ -1,2 +1,2 @@
-streamlit>=1.30,<2
+streamlit>=1.37,<2
 supabase>=2,<3

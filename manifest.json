@@ -1,0 +1,15 @@
+{
+  "name": "Pio XII Deportes",
+  "short_name": "PioXII",
+  "start_url": "https://pio-xii-deportes.streamlit.app/",
+  "display": "standalone",
+  "background_color": "#0e1117",
+  "theme_color": "#0e1117",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/UrNoTsuki/pio-xii-deportes/main/images.jpg",
+      "sizes": "447x447",
+      "type": "image/jpeg"
+    }
+  ]
+}

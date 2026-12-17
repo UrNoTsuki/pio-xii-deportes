@@ -1,6 +1,4 @@
 import base64
-import csv
-import io
 import json
 import os
 from datetime import date, datetime, time, timedelta, timezone
@@ -13,10 +11,16 @@ from postgrest.exceptions import APIError
 from streamlit.errors import StreamlitSecretNotFoundError
 from supabase import Client, create_client
 from supabase_auth.errors import AuthError
-from supabase_auth.types import AuthResponse
+from supabase_auth.types import AuthResponse, User
+
+from app_helpers import (
+    CLAVE_TUTORIAL_COMPLETADO,
+    filas_inventario,
+    preparar_csv,
+    tutorial_requerido,
+)
 
 
-NOMBRES_COLUMNAS = ["id", "codigo", "disponible", "prestado_a", "fecha_prestamo"]
 OPCIONES_NAVEGACION = [
     "Inicio",
     "Inventario",
@@ -99,7 +103,7 @@ def cargar_configuracion() -> tuple[str, str]:
     if not url or not clave:
         if clave_legacy and es_clave_privilegiada(str(clave_legacy)):
             st.error(
-                "SUPABASE_KEY contiene una clave secreta o service_role. "
+                "SUPABASE_KEY contiene una clave secreta con permisos de administrador. "
                 "Reemplázala por SUPABASE_PUBLISHABLE_KEY o SUPABASE_ANON_KEY."
             )
             st.stop()
@@ -112,8 +116,9 @@ def cargar_configuracion() -> tuple[str, str]:
 
     if es_clave_privilegiada(str(clave)):
         st.error(
-            "La aplicación no puede usar una clave secreta o service_role. "
-            "Configura una clave publishable/anon; el acceso se controla con RLS."
+            "La aplicación no puede usar una clave secreta con permisos de administrador. "
+            "Configura una clave pública; los permisos se controlan con políticas "
+            "de seguridad por fila."
         )
         st.stop()
 
@@ -124,6 +129,7 @@ def limpiar_sesion() -> None:
     st.session_state.pop("supabase_access_token", None)
     st.session_state.pop("supabase_refresh_token", None)
     st.session_state.pop("supabase_user_id", None)
+    st.session_state.pop("supabase_es_invitado", None)
     st.session_state.pop("tutorial_pendiente", None)
     st.session_state.pop("tutorial_paso", None)
 
@@ -138,7 +144,20 @@ def guardar_sesion_usuario(respuesta: AuthResponse) -> bool:
     st.session_state["supabase_access_token"] = respuesta.session.access_token
     st.session_state["supabase_refresh_token"] = respuesta.session.refresh_token
     st.session_state["supabase_user_id"] = str(respuesta.session.user.id)
+    st.session_state["supabase_es_invitado"] = bool(
+        respuesta.user and respuesta.user.is_anonymous
+    )
     return True
+
+
+def programar_tutorial(usuario: Optional[User]) -> None:
+    if not usuario:
+        return
+    metadatos = getattr(usuario, "user_metadata", None)
+    es_invitado = bool(getattr(usuario, "is_anonymous", False))
+    if tutorial_requerido(metadatos, es_invitado):
+        st.session_state["tutorial_pendiente"] = True
+        st.session_state["tutorial_paso"] = 0
 
 
 def autenticar_sesion(cliente: Client) -> bool:
@@ -167,6 +186,8 @@ def autenticar_sesion(cliente: Client) -> bool:
     st.session_state["supabase_access_token"] = respuesta.session.access_token
     st.session_state["supabase_refresh_token"] = respuesta.session.refresh_token
     st.session_state["supabase_user_id"] = str(respuesta.session.user.id)
+    if respuesta.user:
+        st.session_state["supabase_es_invitado"] = respuesta.user.is_anonymous
     aplicar_token_usuario(cliente, respuesta.session.access_token)
     return True
 
@@ -216,6 +237,7 @@ def mostrar_login(cliente: Client) -> None:
                     st.error("No se pudo conectar con el servicio de autenticación.")
                 else:
                     if guardar_sesion_usuario(respuesta):
+                        programar_tutorial(respuesta.user)
                         st.rerun()
                     else:
                         st.error(
@@ -250,6 +272,9 @@ def mostrar_login(cliente: Client) -> None:
                             {
                                 "email": correo_nuevo.strip(),
                                 "password": contrasena_nueva,
+                                "options": {
+                                    "data": {CLAVE_TUTORIAL_COMPLETADO: False}
+                                },
                             }
                         )
                     except AuthError:
@@ -261,15 +286,13 @@ def mostrar_login(cliente: Client) -> None:
                         st.error("No se pudo conectar con el servicio de autenticación.")
                     else:
                         if guardar_sesion_usuario(respuesta):
-                            st.session_state["tutorial_pendiente"] = True
-                            st.session_state["tutorial_paso"] = 0
+                            programar_tutorial(respuesta.user)
                             st.rerun()
                         else:
-                            st.session_state["tutorial_pendiente"] = True
-                            st.session_state["tutorial_paso"] = 0
                             st.success(
                                 "Cuenta creada. Revisa tu correo para confirmar "
-                                "la cuenta y luego inicia sesión."
+                                "la cuenta. Al iniciar sesión, aparecerá una guía "
+                                "para aprender a usar la página."
                             )
 
         with invitado_tab:
@@ -285,16 +308,16 @@ def mostrar_login(cliente: Client) -> None:
                     if error.code:
                         detalle += f" (código: {error.code})"
                     st.error(
-                        "No se pudo entrar como invitado. El acceso de invitados "
-                        "puede estar desactivado en Supabase. "
-                        f"Detalle de Supabase: {detalle}"
+                        "No se pudo iniciar como invitado. Comprueba que el acceso "
+                        "de invitados esté habilitado."
                     )
+                    with st.expander("Ver detalles técnicos"):
+                        st.code(detalle)
                 except httpx.HTTPError:
                     st.error("No se pudo conectar con el servicio de autenticación.")
                 else:
                     if guardar_sesion_usuario(respuesta):
-                        st.session_state["tutorial_pendiente"] = True
-                        st.session_state["tutorial_paso"] = 0
+                        programar_tutorial(respuesta.user)
                         st.rerun()
                     else:
                         st.error("Supabase no creó una sesión de invitado.")
@@ -303,19 +326,20 @@ def mostrar_login(cliente: Client) -> None:
 def reportar_error(accion: str, error: Exception) -> None:
     if isinstance(error, APIError):
         if "row-level security policy" in str(error).casefold():
-            access_token = st.session_state.get("supabase_access_token", "")
-            rol = obtener_rol_clave(access_token) if access_token else None
             st.error(
-                f"Supabase no pudo {accion}: {error}\n\n"
-                f"Diagnóstico: el rol enviado es `{rol or 'desconocido'}`. "
-                "Se necesita `authenticated`."
+                f"No se pudo {accion}. Tu cuenta no tiene permiso para realizar "
+                "esta acción."
             )
         else:
-            st.error(f"Supabase no pudo {accion}: {error}")
+            st.error(f"No se pudo {accion}. Revisa los datos e inténtalo de nuevo.")
     elif isinstance(error, httpx.HTTPError):
-        st.error(f"No se pudo conectar con Supabase al {accion}: {error}")
+        st.error(
+            f"No se pudo conectar con el servicio para {accion}. Inténtalo de nuevo."
+        )
     else:
         raise error
+    with st.expander("Ver detalles técnicos"):
+        st.code(str(error))
 
 
 def notificar_exito(mensaje: str) -> None:
@@ -329,7 +353,7 @@ def mostrar_aviso_exito() -> None:
 
 
 @st.dialog("Guía rápida de Pio XII Deportes", width="large")
-def mostrar_tutorial() -> None:
+def mostrar_tutorial(cliente: Client) -> None:
     pasos = [
         (
             "Bienvenido",
@@ -339,7 +363,7 @@ def mostrar_tutorial() -> None:
         (
             "Revisa el inventario",
             "Abre **Inventario** para buscar balones, ver si están disponibles "
-            "y descargar una copia de los resultados.",
+            "y descargar la lista.",
         ),
         (
             "Registra préstamos",
@@ -377,6 +401,18 @@ def mostrar_tutorial() -> None:
                 st.session_state["tutorial_paso"] = paso + 1
                 st.rerun()
         elif st.button("Entendido", type="primary", use_container_width=True):
+            if not st.session_state.get("supabase_es_invitado", False):
+                try:
+                    cliente.auth.update_user(
+                        {"data": {CLAVE_TUTORIAL_COMPLETADO: True}}
+                    )
+                except (AuthError, httpx.HTTPError) as error:
+                    st.error(
+                        "No se pudo guardar que ya viste la guía. Inténtalo de nuevo."
+                    )
+                    with st.expander("Ver detalles técnicos"):
+                        st.code(str(error))
+                    return
             st.session_state.pop("tutorial_pendiente", None)
             st.session_state.pop("tutorial_paso", None)
             st.rerun()
@@ -656,7 +692,8 @@ def agregar_balones(cliente: Client, codigos: list[str]) -> bool:
     if len(respuesta.data or []) != len(codigos):
         st.error("No se pudieron confirmar todos los balones agregados.")
         return False
-    notificar_exito(f"Se agregaron {len(codigos)} balón(es) al inventario.")
+    nombre_balon = "balón" if len(codigos) == 1 else "balones"
+    notificar_exito(f"Se agregaron {len(codigos)} {nombre_balon} al inventario.")
     return True
 
 
@@ -700,14 +737,6 @@ def eliminar_balon(cliente: Client, codigo_balon: str) -> bool:
     return True
 
 
-def preparar_csv(balones: list[dict]) -> bytes:
-    salida = io.StringIO(newline="")
-    escritor = csv.DictWriter(salida, fieldnames=NOMBRES_COLUMNAS, extrasaction="ignore")
-    escritor.writeheader()
-    escritor.writerows(balones)
-    return salida.getvalue().encode("utf-8-sig")
-
-
 def mostrar_formulario_prestamo(
     cliente: Client, disponibles: list[dict], llave: str
 ) -> None:
@@ -723,7 +752,7 @@ def mostrar_formulario_prestamo(
     with st.form(f"formulario_prestamo_{llave}"):
         nombre = st.text_input("Nombre del estudiante", placeholder="Ej.: Alex Rivera")
         codigo = st.selectbox("Balón disponible", codigos)
-        st.caption(f"{len(codigos)} balón(es) listo(s) para préstamo.")
+        st.caption(f"Balones disponibles para préstamo: {len(codigos)}.")
         enviar = st.form_submit_button("Confirmar préstamo", use_container_width=True)
     if enviar:
         nombre = nombre.strip()
@@ -839,20 +868,20 @@ def mostrar_inventario(inventario: list[dict]) -> None:
             continue
         filtrados.append(balon)
 
-    st.caption(f"Mostrando {len(filtrados)} de {len(inventario)} balón(es).")
+    st.caption(f"Mostrando {len(filtrados)} de {len(inventario)} balones.")
     exportar_col, _ = st.columns([1, 3])
     with exportar_col:
         st.download_button(
-            "Descargar CSV",
+            "Descargar lista del inventario",
             data=preparar_csv(filtrados),
-            file_name="inventario_balones.csv",
+            file_name="inventario_de_balones.csv",
             mime="text/csv",
             use_container_width=True,
             disabled=not filtrados,
         )
 
     if filtrados:
-        st.dataframe(filtrados, use_container_width=True)
+        st.dataframe(filas_inventario(filtrados), use_container_width=True)
     elif inventario:
         st.info("No hay resultados con esa búsqueda y filtro.")
     else:
@@ -906,7 +935,7 @@ def mostrar_admin_balones(cliente: Client, inventario: list[dict]) -> None:
 
             if duplicados:
                 st.error(
-                    "Estos códigos ya existen o están repetidos en la lista: "
+                    "Estos códigos ya existen o se repiten en la lista: "
                     + ", ".join(duplicados)
                     + ". No se agregó ningún balón."
                 )
@@ -1135,32 +1164,42 @@ def mostrar_tarde_deportiva(
         for equipo in (equipo_a, equipo_b):
             equipos.setdefault(
                 equipo,
-                {"PJ": 0, "V": 0, "E": 0, "D": 0, "PF": 0, "PC": 0},
+                {
+                    "Jugados": 0,
+                    "Ganados": 0,
+                    "Empates": 0,
+                    "Perdidos": 0,
+                    "Puntos a favor": 0,
+                    "Puntos en contra": 0,
+                },
             )
-        equipos[equipo_a]["PJ"] += 1
-        equipos[equipo_b]["PJ"] += 1
-        equipos[equipo_a]["PF"] += marcador_a
-        equipos[equipo_a]["PC"] += marcador_b
-        equipos[equipo_b]["PF"] += marcador_b
-        equipos[equipo_b]["PC"] += marcador_a
+        equipos[equipo_a]["Jugados"] += 1
+        equipos[equipo_b]["Jugados"] += 1
+        equipos[equipo_a]["Puntos a favor"] += marcador_a
+        equipos[equipo_a]["Puntos en contra"] += marcador_b
+        equipos[equipo_b]["Puntos a favor"] += marcador_b
+        equipos[equipo_b]["Puntos en contra"] += marcador_a
         if marcador_a > marcador_b:
-            equipos[equipo_a]["V"] += 1
-            equipos[equipo_b]["D"] += 1
+            equipos[equipo_a]["Ganados"] += 1
+            equipos[equipo_b]["Perdidos"] += 1
         elif marcador_b > marcador_a:
-            equipos[equipo_b]["V"] += 1
-            equipos[equipo_a]["D"] += 1
+            equipos[equipo_b]["Ganados"] += 1
+            equipos[equipo_a]["Perdidos"] += 1
         else:
-            equipos[equipo_a]["E"] += 1
-            equipos[equipo_b]["E"] += 1
+            equipos[equipo_a]["Empates"] += 1
+            equipos[equipo_b]["Empates"] += 1
 
-    metricas = st.columns(5)
-    metricas[0].metric("Partidos", len(partidos_semana))
-    metricas[1].metric("Deportes", len(deportes))
-    metricas[2].metric(
-        "Pendientes", len(partidos_semana) - len(partidos_jugados)
+    metricas_generales = st.columns(3)
+    metricas_generales[0].metric("Partidos", len(partidos_semana))
+    metricas_generales[1].metric("Deportes", len(deportes))
+    metricas_generales[2].metric(
+        "Sin resultado", len(partidos_semana) - len(partidos_jugados)
     )
-    metricas[3].metric("Partidos con ganador", len(partidos_jugados) - empates)
-    metricas[4].metric("Empates", empates)
+    metricas_resultados = st.columns(2)
+    metricas_resultados[0].metric(
+        "Partidos decididos", len(partidos_jugados) - empates
+    )
+    metricas_resultados[1].metric("Empates", empates)
 
     if partidos_semana:
         filas = [
@@ -1225,7 +1264,7 @@ def mostrar_tarde_deportiva(
         partidos_por_etiqueta = {
             (
                 f"{partido.get('start_time', '')[:5]} · "
-                f"{partido.get('sport')} · {partido.get('team_a')} vs "
+                f"{partido.get('sport')} · {partido.get('team_a')} contra "
                 f"{partido.get('team_b')} · {str(partido.get('id', ''))[:8]}"
             ): partido
             for partido in partidos_semana
@@ -1315,13 +1354,11 @@ if not autenticar_sesion(supabase):
     st.stop()
 
 if st.session_state.get("tutorial_pendiente", False):
-    mostrar_tutorial()
+    mostrar_tutorial(supabase)
 
 inventario = obtener_inventario(supabase)
 disponibles = [balon for balon in inventario if balon.get("disponible") is True]
 prestados = [balon for balon in inventario if balon.get("disponible") is False]
-eventos_calendario = obtener_eventos_calendario(supabase)
-partidos_tarde_deportiva = obtener_partidos_tarde_deportiva(supabase)
 usuario_id = str(st.session_state["supabase_user_id"])
 mostrar_aviso_exito()
 
@@ -1373,6 +1410,17 @@ with st.sidebar:
             )
         limpiar_sesion()
         st.rerun()
+
+eventos_calendario = (
+    obtener_eventos_calendario(supabase)
+    if opcion == "Calendario de profesores"
+    else []
+)
+partidos_tarde_deportiva = (
+    obtener_partidos_tarde_deportiva(supabase)
+    if opcion == "Tarde Deportiva"
+    else []
+)
 
 st.markdown(
     '<div class="page-kicker">PIO XII &nbsp;·&nbsp; DEPORTES</div>',

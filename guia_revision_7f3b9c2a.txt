@@ -1,0 +1,513 @@
+GUIA TECNICA DE REVISION
+PIO XII DEPORTES
+Edicion para el repositorio publico
+
+AVISO DE VISIBILIDAD
+Este archivo se va a subir a UrNoTsuki/pio-xii-deportes, que es un repositorio
+publico. El nombre aleatorio no lo hace privado: cualquier persona que visite
+el repositorio podra leerlo. No incluye credenciales ni claves.
+
+Esta guia cubre la version de la aplicacion cuyo mapa de lineas corresponde a
+la revision 48a2d1f. Si cambia el codigo, los numeros de linea pueden moverse.
+
+========================================================================
+1. RESUMEN DEL README
+========================================================================
+
+El README describe una aplicacion Streamlit para consultar y administrar el
+inventario de balones, sus prestamos y devoluciones, el calendario de
+profesores y los partidos de Tarde Deportiva.
+
+La informacion tecnica del README se reproduce en las secciones siguientes.
+La broma interna que aparece al principio del README se conserva alli y no se
+repite en esta copia tecnica.
+
+1.1 Recorrido general de la aplicacion
+
+1. La aplicacion carga styles.css y obtiene la configuracion publica de
+   Supabase.
+2. Crea el cliente de Supabase e intenta restaurar la sesion de Streamlit.
+3. Sin una sesion valida, muestra las opciones de iniciar sesion, crear cuenta
+   o entrar como invitado y detiene la vista principal.
+4. Si corresponde, abre el tutorial.
+5. Consulta el inventario compartido, calcula los contadores y muestra el menu.
+6. Consulta el calendario o los partidos solo cuando se abre esa seccion.
+7. Valida la accion solicitada, la guarda en Supabase y vuelve a mostrar los
+   datos actualizados.
+
+1.2 Secciones
+
+- Inicio: resumen del inventario y formularios de prestamo y devolucion.
+- Inventario: busqueda, filtros y descarga de una lista CSV con encabezados en
+  espanol.
+- Nuevo prestamo: seleccion de un balon disponible y nombre de quien lo recibe.
+- Devolucion: seleccion de un balon prestado y confirmacion de su regreso.
+- Administrar balones: agregar, corregir codigos o retirar balones disponibles.
+- Calendario de profesores: agregar y consultar eventos; cada cuenta puede
+  cancelar sus propios eventos.
+- Tarde Deportiva: partidos de los viernes, resultados, resumen por equipo e
+  historial.
+
+Las operaciones de prestamo y devolucion actualizan el registro solo si su
+estado aun coincide con el esperado. Esto reduce el riesgo de prestar dos veces
+el mismo balon o devolver uno que ya esta disponible.
+
+1.3 Acceso y tutorial
+
+- Las cuentas normales usan correo y contrasena.
+- Los registros nuevos incluyen el metadato
+  pio_xii_tutorial_completado=false.
+- Si el correo debe confirmarse, el marcador persiste en la cuenta y el tutorial
+  aparece despues del primer inicio de sesion.
+- Una cuenta existente sin el marcador ve el tutorial una vez. Al pulsar
+  Entendido, la aplicacion actualiza el metadato a true.
+- Cada nuevo acceso como invitado programa el tutorial. No se guarda el marcador
+  de completado para invitados, de modo que aparezca en la siguiente entrada.
+- El boton Ver tutorial permite abrirlo de nuevo.
+- El acceso de invitado puede modificar datos compartidos; no es de solo lectura.
+
+1.4 Datos y permisos
+
+La aplicacion utiliza estas tablas:
+
+- balones: codigo, disponibilidad, persona a quien se presto y fecha.
+- teacher_calendar_events: profesor, evento, fecha, horario y propietario.
+- tarde_deportiva_matches: viernes, deporte, hora, equipos, resultado y notas.
+
+Las politicas actuales permiten a personas autenticadas administrar el
+inventario y los partidos compartidos. Pueden leer el calendario y agregar
+eventos, pero solo el propietario puede borrar cada evento. El acceso anonimo
+debe estar habilitado en Supabase para que funcione el modo invitado.
+
+supabase_schema.sql crea o actualiza las tablas, activa la seguridad por fila,
+crea indices y configura permisos y politicas. El script reemplaza las politicas
+existentes de esas tres tablas; revisar personalizaciones antes de volver a
+ejecutarlo.
+
+1.5 Configuracion y ejecucion local
+
+Dependencias: Python, Streamlit y el cliente de Supabase indicados en
+requirements.txt. En PowerShell:
+
+  python -m venv .venv
+  .\.venv\Scripts\Activate.ps1
+  python -m pip install -r requirements.txt
+
+Crear .streamlit/secrets.toml con credenciales publicas:
+
+  SUPABASE_URL = "https://tu-proyecto.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY = "tu-clave-publica"
+
+Tambien se aceptan SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY como variables de
+entorno, o SUPABASE_ANON_KEY como alternativa. No guardar claves secretas ni de
+administrador en Git. La aplicacion rechaza las claves privilegiadas y depende
+de las politicas de seguridad por fila para limitar el acceso.
+
+Iniciar la aplicacion:
+
+  streamlit run app.py
+
+Ejecutar pruebas:
+
+  python -m unittest -v test
+
+Las pruebas actuales cubren funciones auxiliares, formato de fechas y CSV; no
+prueban una instancia real de Supabase ni la interfaz completa.
+
+========================================================================
+2. ARQUITECTURA: ARCHIVO POR ARCHIVO
+========================================================================
+
+app.py (1459 lineas)
+Archivo principal de Streamlit. Contiene configuracion, autenticacion,
+consultas y escrituras de Supabase, formularios, pantallas y enrutamiento. El
+archivo conserva responsabilidades de varias capas; no es aun una arquitectura
+separada en servicios y componentes.
+
+app_helpers.py (74 lineas)
+Funciones puras reutilizables para decidir si mostrar el tutorial, formatear
+fechas y filas del inventario y generar el CSV. No inicia Streamlit ni conecta
+con Supabase, lo que permite probar estas reglas en forma aislada.
+
+styles.css (656 lineas)
+Estilos de Streamlit: colores, paneles, menu, botones, campos, alertas, tablas,
+animaciones y reglas para pantallas pequenas y preferencias de movimiento o
+transparencia reducidos.
+
+supabase_schema.sql (127 lineas)
+Esquema de las tres tablas principales, restricciones, indices, privilegios y
+politicas de seguridad por fila.
+
+test.py (82 lineas)
+Pruebas con unittest para el estado del tutorial, formatos del inventario,
+fechas invalidas y encabezados del CSV.
+
+pio-xii-deportes.html (292 lineas)
+Pagina HTML estatica de consulta. No lee Supabase ni refleja los datos actuales.
+No confundirla con la aplicacion Streamlit.
+
+manifest.json (15 lineas)
+Metadatos de nombre, inicio e icono. El manifiesto declara el icono JPEG con
+447x447, pero no se debe asumir que la aplicacion lo use: hay que confirmar que
+se sirva y se enlace antes de probar una instalacion PWA.
+
+requirements.txt (2 lineas)
+Limites de versiones de Streamlit y Supabase.
+
+README.md (121 lineas)
+Guia de uso, flujo, datos, configuracion local y pruebas. Conserva una broma
+interna en su primera linea; no es una instruccion para la aplicacion.
+
+========================================================================
+3. RECORRIDO DE EJECUCION Y DE DATOS
+========================================================================
+
+1. El archivo app.py se ejecuta desde arriba. Streamlit vuelve a ejecutar el
+   script despues de las interacciones.
+2. cargar_estilos lee styles.css desde la misma carpeta.
+3. cargar_configuracion busca SUPABASE_URL y una clave publica, primero en
+   variables de entorno y despues en los secretos de Streamlit. Rechaza claves
+   secretas o con permisos de administrador.
+4. create_client construye el cliente de Supabase.
+5. autenticar_sesion recupera los tokens de st.session_state y llama a
+   set_session. Si falla, borra el estado y devuelve a la pantalla de acceso.
+6. mostrar_login permite iniciar sesion, registrarse o usar una cuenta anonima.
+7. El tutorial se programa desde los metadatos de la cuenta o por ser invitado.
+8. La aplicacion consulta balones; el menu lateral muestra las secciones y el
+   estado del inventario.
+9. Solo se consulta teacher_calendar_events al abrir el calendario y
+   tarde_deportiva_matches al abrir Tarde Deportiva.
+10. La rama de navegacion dibuja la pantalla elegida.
+11. Tras una escritura exitosa, se guarda un mensaje temporal, se vuelve a
+    ejecutar Streamlit y se vuelve a leer el dato actualizado.
+
+Las operaciones de lectura y escritura usan el cliente autenticado. La tabla
+balones y los partidos son compartidos. La propiedad de los eventos del
+calendario viene de auth.uid() en la base de datos, no de un nombre escrito en
+un formulario.
+
+========================================================================
+4. MAPA DE APP.PY: FUNCIONES Y RANGOS DE LINEAS
+========================================================================
+
+Los siguientes rangos dividen el archivo completo en bloques funcionales. Las
+lineas vacias, llaves y continuaciones pertenecen al bloque que las contiene;
+no se repite una descripcion por cada caracter de formato.
+
+4.1 Importaciones, constantes e inicio (lineas 1-40)
+
+Importa bibliotecas de Python, Streamlit, Supabase y app_helpers. Define las
+opciones del menu y configura el titulo, icono, distribucion y estado inicial
+del panel lateral. No hace consultas en esta etapa.
+
+4.2 Estilos y validacion de claves (lineas 42-78)
+
+- cargar_estilos (42-50): lee styles.css en UTF-8; muestra un error y detiene
+  la aplicacion si no puede cargarlo.
+- obtener_rol_clave (52-65): decodifica el contenido del JWT para leer el rol.
+  Esta lectura se usa para comprobar la configuracion de claves, no reemplaza
+  la validacion de sesion que realiza Supabase.
+- es_clave_privilegiada (67-74): identifica claves secretas o JWT con rol
+  distinto de anon.
+- es_clave_publica (76-78): reconoce claves publishable o anon admitidas.
+
+4.3 Configuracion y sesion (lineas 80-193)
+
+- cargar_configuracion (80-126): obtiene URL y clave publica desde el entorno
+  o secrets.toml; rechaza claves privilegiadas y detiene la app si falta la
+  configuracion.
+- limpiar_sesion (128-135): elimina tokens, id de usuario, indicador de cuenta
+  invitada y estado temporal del tutorial.
+- aplicar_token_usuario (137-139): entrega el token de acceso al cliente
+  PostgREST para autenticar las consultas de datos.
+- guardar_sesion_usuario (141-151): guarda tokens e id cuando AuthResponse
+  contiene una sesion, e identifica si la cuenta es anonima.
+- programar_tutorial (153-161): consulta metadatos y tipo de cuenta mediante
+  tutorial_requerido; cuando corresponde, marca el tutorial pendiente y reinicia
+  el paso.
+- autenticar_sesion (163-193): restaura o renueva la sesion; ante una sesion
+  invalida limpia el estado y prepara un aviso para volver a iniciar sesion.
+
+4.4 Pantalla de acceso (lineas 195-324)
+
+mostrar_login dibuja tres pestanas:
+
+- iniciar sesion con correo y contrasena;
+- crear cuenta, revisar campos y confirmar que las contrasenas coincidan;
+- crear una sesion anonima para el modo invitado.
+
+En registros nuevos guarda el marcador de tutorial en user_metadata. Si se
+requiere confirmacion de correo y no hay sesion inmediata, el marcador sigue
+asociado a la cuenta y se detecta en el proximo inicio. Los errores habituales
+se muestran en espanol; algunos detalles del servicio aparecen en un desplegable
+tecnico.
+
+4.5 Errores, avisos y guia (lineas 326-419)
+
+- reportar_error (326-343): traduce errores de datos o conexion a un mensaje
+  comprensible y deja el detalle tecnico dentro de un desplegable. Los errores
+  desconocidos se vuelven a lanzar en vez de ocultarlos.
+- notificar_exito (345-347): conserva un mensaje de exito para la siguiente
+  ejecucion de Streamlit.
+- mostrar_aviso_exito (349-353): presenta ese mensaje como notificacion.
+- mostrar_tutorial (355-419): muestra cinco pasos en un cuadro de dialogo.
+  Anterior y Siguiente cambian el paso. Entendido actualiza el marcador de una
+  cuenta normal; para invitados no lo persiste. Si falla la escritura del
+  marcador, conserva el dialogo para reintentar.
+
+4.6 Lectura y edicion del calendario (lineas 421-498)
+
+- obtener_inventario (421-433): lee y ordena los balones por codigo. Si falla,
+  muestra el error y detiene la pagina, porque el inventario alimenta el menu y
+  las pantallas principales.
+- obtener_eventos_calendario (435-448): lee eventos ordenados por fecha y hora.
+- crear_evento_calendario (450-476): verifica que el fin sea posterior al
+  inicio, limpia los nombres y guarda el evento.
+- cancelar_evento_calendario (478-498): borra por identificador y propietario;
+  si no se borro ninguna fila, informa que el evento no se pudo cancelar.
+
+4.7 Partidos y resultados (lineas 500-588)
+
+- obtener_partidos_tarde_deportiva (500-515): lee los partidos ordenados por
+  fecha y hora.
+- crear_partido_tarde_deportiva (517-548): permite solo fechas de viernes,
+  exige deporte y nombres de ambos equipos y guarda notas opcionales.
+- guardar_resultado_tarde_deportiva (550-569): actualiza los puntos de los dos
+  equipos y comprueba que la fila exista.
+- eliminar_partido_tarde_deportiva (571-588): elimina el partido y confirma que
+  la base de datos devolvio una fila.
+
+4.8 Fechas, prestamos e inventario (lineas 590-738)
+
+- fecha_legible (590-605): convierte una fecha de prestamo en Hoy, Hace 1 dia o
+  Hace N dias; informa si falta o es invalida.
+- actualizar_prestamo (607-644): cambia un balon a prestado solo cuando aun
+  esta disponible. Si no se actualizo, consulta el registro para distinguir
+  entre codigo inexistente y balon ya prestado.
+- actualizar_devolucion (646-679): cambia un balon a disponible solo cuando
+  estaba prestado; limpia la persona y la fecha del prestamo.
+- agregar_balones (681-698): inserta varios codigos y comprueba que el servicio
+  confirme todos.
+- cambiar_codigo (700-718): actualiza el codigo de un balon disponible.
+- eliminar_balon (720-738): retira solamente un balon disponible.
+
+Los filtros eq(...) en las actualizaciones de prestamo y devolucion implementan
+una comprobacion de estado en la misma operacion. El esquema tambien obliga a
+que disponibilidad, persona y fecha sean coherentes.
+
+4.9 Formularios y pantallas de inventario (lineas 740-1004)
+
+- mostrar_formulario_prestamo (740-763): presenta vacios apropiados si no hay
+  balones, pide el nombre de quien recibe el material y confirma el prestamo.
+- mostrar_formulario_devolucion (765-791): selecciona un balon prestado,
+  muestra quien lo tiene y confirma la devolucion.
+- mostrar_inicio (793-838): calcula totales, muestra ambos formularios y lista
+  los prestamos pendientes.
+- mostrar_inventario (840-889): filtra por codigo/nombre y estado, adapta las
+  columnas a espanol y permite descargar el resultado filtrado como CSV.
+- mostrar_admin_balones (891-1004): tiene pestanas para agregar, corregir y
+  retirar. Evita duplicados en la lista y exige confirmar la eliminacion.
+
+4.10 Calendario (lineas 1006-1118)
+
+mostrar_calendario_profesores presenta:
+
+- el formulario de eventos con profesor, titulo, fecha y horario;
+- la agenda del dia escogido;
+- la opcion de cancelar solo eventos del usuario actual;
+- un desplegable con todos los eventos.
+
+La propiedad se vuelve a comprobar al borrar en Supabase, no depende solo del
+filtro visual del formulario.
+
+4.11 Tarde Deportiva (lineas 1119-1348)
+
+- viernes_siguiente (1119-1122): calcula el viernes de la fecha escogida; si
+  hoy ya es viernes, devuelve hoy.
+- mostrar_tarde_deportiva (1124-1348): valida el dia, filtra los partidos,
+  calcula pendientes/empates y resumen de equipo, muestra los resultados,
+  permite agregar enfrentamientos, editar marcadores, ver historial y eliminar.
+
+El resumen por equipo cuenta partidos jugados, ganados, empates, perdidos,
+puntos a favor y puntos en contra. Las restricciones del SQL impiden fechas que
+no sean viernes y marcadores parciales.
+
+4.12 Arranque, menu y enrutamiento (lineas 1349-1459)
+
+Primero carga estilos, credenciales y cliente; restaura autenticacion y muestra
+la guia pendiente. Luego lee el inventario y dibuja el menu lateral, consejos,
+estado de disponibilidad y cierre de sesion. Despues consulta solo la tabla
+correspondiente a la seccion seleccionada. La cadena if/elif llama a la funcion
+de pantalla y el final dibuja el pie de pagina.
+
+========================================================================
+5. MAPA DE LOS DEMAS ARCHIVOS
+========================================================================
+
+5.1 app_helpers.py
+
+- Lineas 1-13: importaciones, clave de metadatos del tutorial y encabezados
+  espanoles del inventario.
+- tutorial_requerido (15-23): devuelve verdadero para cada sesion invitada y
+  para cuentas normales cuyo marcador no esta completado.
+- formatear_fecha_prestamo (26-40): procesa fechas ISO, usa formato
+  dia/mes/ano y hora local cuando existe una hora; devuelve un mensaje explicito
+  para una fecha invalida.
+- filas_inventario (43-62): convierte los campos internos a Codigo, Estado,
+  Prestado a y Fecha del prestamo; omite el identificador de base de datos.
+- preparar_csv (64-74): genera un CSV UTF-8 con BOM para conservar acentos en
+  programas de hojas de calculo. Usa las mismas filas que la tabla visible.
+
+5.2 test.py
+
+- TutorialTest: comprueba cuenta nueva, marcador falso, marcador completado y
+  que las cuentas invitadas siempre reciben la guia.
+- InventarioTest: verifica estados, nombres de columna, fechas invalidas y que
+  el CSV no expone nombres internos como prestado_a.
+- No prueba el cliente real, politicas RLS ni la interfaz web.
+
+5.3 styles.css (lineas 1-656)
+
+- 1-58: variables de color, fondo general, contenedor, encabezado y panel
+  lateral.
+- 59-177: marca, navegacion, nota de estado y estructura de la barra lateral.
+- 178-237: consejos rapidos, texto de consejos, punto de estado y efectos de la
+  marca.
+- 238-280: etiquetas de seccion, titulos y texto de introduccion.
+- 281-355: tarjetas metricas, valores, titulos y jerarquia visual.
+- 356-395: filas de prestamos y estados de tarjeta.
+- 396-466: formularios, campos, foco, marcadores de posicion y pestanas.
+- 467-551: botones, estados de foco/desactivado, alertas y notificaciones.
+- 552-572: ajustes para reducir transparencia.
+- 573-588: tablas y desplegables.
+- 589-634: pie de pagina y animaciones de entrada/metricas.
+- 635-646: margenes para pantallas estrechas.
+- 647-656: respeto a la preferencia del sistema para reducir movimiento.
+
+Los selectores data-testid dependen de la estructura HTML interna de Streamlit;
+si se actualiza Streamlit, revisar que estos estilos sigan aplicandose.
+
+5.4 supabase_schema.sql (lineas 1-127)
+
+- 1-13: tabla balones y restriccion de coherencia del prestamo.
+- 14-30: transaccion y tabla de eventos con propietario y horario valido.
+- 31-47: tabla de partidos, viernes valido, puntuaciones no negativas y notas.
+- 48-68: hace compatibles los marcadores vacios y agrega la restriccion para
+  impedir que solo un equipo tenga resultado.
+- 69-81: indices de fecha/hora y concesion/revocacion de permisos SQL.
+- 82-104: elimina las politicas previas de las tres tablas seleccionadas.
+- 105-126: politicas para usuarios autenticados; propiedad del calendario se
+  verifica mediante auth.uid().
+- 127: cierra la transaccion.
+
+5.5 pio-xii-deportes.html (lineas 1-292)
+
+- 1-7: tipo de documento, idioma espanol, titulo y metadatos.
+- 8-234: estilos CSS de la copia estatica y reglas para pantallas pequenas.
+- 235-255: contenedor, marca y navegacion por anclas.
+- 256-276: resumen estatico; los guiones indican que no hay datos actuales.
+- 278-286: secciones de inventario y prestamos sin datos dinamicos.
+- 288-292: pie de pagina y cierre del documento.
+
+5.6 manifest.json y requirements.txt
+
+manifest.json declara el nombre de la aplicacion, URL inicial, modo de
+presentacion y el icono JPEG. El archivo no esta enlazado desde la pagina
+estatica; revisar alojamiento y origen antes de usarlo para instalacion.
+
+requirements.txt requiere Streamlit 1.37 o superior, pero menor que 2, por
+st.dialog; y Supabase 2.x.
+
+========================================================================
+6. GUIA EXTRA PARA OPTIMIZAR Y REVISAR
+========================================================================
+
+No optimizar por cantidad de lineas. Mantener el comportamiento y simplificar
+las responsabilidades produce una mejora mas segura.
+
+PRIORIDAD 1: tener una referencia de comportamiento
+
+- Ejecutar python -m unittest -v test antes de modificar.
+- Probar en una instancia Supabase de prueba, no hacer pruebas de escritura en
+  datos reales.
+- Anotar el resultado esperado para cada flujo: usuario, datos leidos,
+  modificacion, confirmacion y resultado visible.
+
+PRIORIDAD 2: agregar pruebas de reglas de negocio
+
+Casos recomendados:
+
+- dos solicitudes simultaneas para el mismo balon;
+- prestamo, devolucion y estados incorrectos;
+- codigo duplicado con mayusculas/minusculas distintas;
+- evento con hora final igual o anterior a la inicial;
+- partido en un dia distinto de viernes y marcador parcial;
+- cuenta sin permiso para cancelar eventos ajenos;
+- error de red, tabla no disponible y respuesta sin filas.
+
+Para errores de permisos y respuestas del servidor se necesitan pruebas con
+dobles/mocks o un proyecto de prueba; no simular exito solo porque la interfaz
+no lanzo una excepcion.
+
+PRIORIDAD 3: separar responsabilidades de app.py gradualmente
+
+Posible destino futuro, sin mover todo de una vez:
+
+- configuracion y autenticacion;
+- operaciones de inventario;
+- calendario;
+- partidos y resultados;
+- funciones visuales de cada pagina;
+- reglas puras en helpers con pruebas.
+
+Mover una funcion por cambio, conservar su interfaz y verificar llamadas. Evitar
+un redisenio completo hasta saber que pruebas cubren el comportamiento.
+
+PRIORIDAD 4: medir antes de optimizar rendimiento
+
+- Ya se evita consultar calendario y partidos en pantallas donde no se usan.
+- El inventario sigue consultandose para el menu y el estado compartido.
+- No usar cache de Supabase sin decidir caducidad, invalidacion tras cambios y
+  separacion entre usuarios/sesiones.
+- Si una vista se vuelve lenta, medir tiempo y numero de consultas antes de
+  agregar cache o paralelismo.
+
+PRIORIDAD 5: revisar seguridad y mensajes
+
+- Confirmar que nunca se suban SUPABASE_KEY, claves privadas, tokens o
+  secrets.toml.
+- Revisar las politicas de supabase_schema.sql, en especial que invitados
+  pueden modificar inventario y partidos compartidos.
+- Mantener mensajes comprensibles para las personas y detalles tecnicos solo
+  donde sean necesarios para diagnostico.
+
+PRIORIDAD 6: verificar la interfaz
+
+- Probar cuentas nuevas, cuentas normales, invitados, cierre de sesion y
+  renovacion de sesion.
+- Probar pantalla estrecha, teclado, foco, tablas largas y estados vacios.
+- Comprobar que la copia HTML no se confunda con la pagina viva y no muestre
+  numeros como si fueran datos actuales.
+- Confirmar por separado si manifest.json esta servido y enlazado; cambiar su
+  contenido no activa por si solo la instalacion PWA.
+
+FORMATO UTIL PARA CADA HALLAZGO
+
+Archivo y rango:
+Comportamiento observado:
+Comportamiento esperado:
+Riesgo o impacto:
+Cambio minimo propuesto:
+Prueba que demuestra la correccion:
+
+========================================================================
+7. LIMITES DE ESTA EXPLICACION
+========================================================================
+
+Los mapas de lineas explican los bloques completos y todas las funciones del
+codigo existente; no duplican cada linea literal del programa. La sangria,
+continuaciones, llaves y lineas en blanco se entienden como parte de su bloque.
+
+El funcionamiento real depende de la configuracion del proyecto Supabase, sus
+politicas, el acceso anonimo habilitado y las credenciales locales. Las pruebas
+actuales no sustituyen una revision en ese entorno.

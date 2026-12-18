@@ -63,14 +63,14 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 def signingProperties = new Properties()
-def signingPropertiesFile = rootProject.file('keystore.properties')
+def signingPropertiesFile = rootProject.file('keystore-v2.properties')
 if (signingPropertiesFile.exists()) {
     signingPropertiesFile.withInputStream { signingProperties.load(it) }
 }
 
-def releaseStoreFile = signingProperties.getProperty('storeFile', 'android.keystore')
+def releaseStoreFile = signingProperties.getProperty('storeFile', 'android-v2.keystore')
 def releaseStorePassword = signingProperties.getProperty('storePassword')
-def releaseKeyAlias = signingProperties.getProperty('keyAlias', 'android')
+def releaseKeyAlias = signingProperties.getProperty('keyAlias', 'pio-xii-deportes-v2')
 def releaseKeyPassword = signingProperties.getProperty('keyPassword')
 def hasReleaseSigningCredentials = releaseStorePassword && releaseKeyPassword
 
@@ -82,13 +82,13 @@ android {
     }
 
     defaultConfig {
-        applicationId 'com.UrNoTsuki.PIOXII'
+        applicationId 'com.UrNoTsuki.PIOXII.v2'
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 8
-        versionName '1.7'
+        versionCode 1
+        versionName '2.0.0'
 
-        resValue 'string', 'appName', 'Pio XII Deportes'
+        resValue 'string', 'appName', 'Zona Deportiva Pio XII'
         buildConfigField 'String', 'SUPABASE_URL', groovy.json.JsonOutput.toJson(supabaseUrl)
         buildConfigField 'String', 'SUPABASE_ANON_KEY', groovy.json.JsonOutput.toJson(supabaseAnonKey)
     }
@@ -119,14 +119,18 @@ android {
     }
 }
 
+dependencies {
+    implementation 'androidx.biometric:biometric:1.1.0'
+}
+
 gradle.taskGraph.whenReady { taskGraph ->
     def buildingRelease = taskGraph.allTasks.any {
         it.name in ['assembleRelease', 'bundleRelease']
     }
     if (buildingRelease && !hasReleaseSigningCredentials) {
         throw new GradleException(
-            'Release signing credentials are missing. Create app/keystore.properties from ' +
-            'app/keystore.properties.example and enter the existing keystore passwords.'
+            'Release signing credentials are missing. Create app/keystore-v2.properties from ' +
+            'app/keystore-v2.properties.example and enter the new keystore passwords.'
         )
     }
 }

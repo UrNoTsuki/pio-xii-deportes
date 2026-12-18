@@ -1,6 +1,5 @@
 package com.UrNoTsuki.PIOXII;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
@@ -34,6 +33,11 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentActivity;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -52,7 +56,9 @@ import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class LauncherActivity extends Activity {
+import javax.crypto.Cipher;
+
+public final class LauncherActivity extends FragmentActivity {
     private static final int BACKGROUND = Color.rgb(23, 26, 23);
     private static final int SURFACE = Color.rgb(32, 36, 32);
     private static final int SURFACE_LIGHT = Color.rgb(23, 27, 24);
@@ -198,11 +204,24 @@ public final class LauncherActivity extends Activity {
                 } catch (IOException error) {
                     runOnUiThread(() -> {
                         setBusy(false);
-                        renderLogin(error.getMessage());
+                        if (supabase.isSignedIn()) {
+                            finishAuthentication();
+                            toast(error.getMessage());
+                        } else {
+                            renderLogin(error.getMessage());
+                        }
                     });
                 }
             });
         });
+
+        if (supabase.hasBiometricSession() && isBiometricAvailable()) {
+            Button biometricSignIn = action("Entrar con biometría", true);
+            inputParams = matchWrap();
+            inputParams.topMargin = dp(8);
+            card.addView(biometricSignIn, inputParams);
+            biometricSignIn.setOnClickListener(view -> beginBiometricLogin());
+        }
 
         Button createAccount = action("Crear cuenta", true);
         inputParams = matchWrap();
@@ -375,6 +394,148 @@ public final class LauncherActivity extends Activity {
         section = "Inicio";
         renderShell();
         refreshData(true);
+        offerBiometricSetup();
+    }
+
+    private boolean isBiometricAvailable() {
+        return BiometricManager.from(this).canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                == BiometricManager.BIOMETRIC_SUCCESS;
+    }
+
+    private BiometricPrompt.PromptInfo biometricPromptInfo(
+            String title, String subtitle) {
+        return new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setNegativeButtonText("Cancelar")
+                .build();
+    }
+
+    private void beginBiometricLogin() {
+        final Cipher cipher;
+        try {
+            cipher = supabase.createBiometricUnlockCipher();
+        } catch (IOException error) {
+            renderLogin(error.getMessage());
+            return;
+        }
+
+        BiometricPrompt prompt = new BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(
+                            BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        setBusy(true);
+                        executor.execute(() -> {
+                            try {
+                                BiometricPrompt.CryptoObject cryptoObject =
+                                        result.getCryptoObject();
+                                if (cryptoObject == null || cryptoObject.getCipher() == null) {
+                                    throw new IOException(
+                                            "No se pudo desbloquear la sesión biométrica.");
+                                }
+                                Cipher authenticatedCipher = cryptoObject.getCipher();
+                                supabase.signInWithBiometric(authenticatedCipher);
+                                runOnUiThread(LauncherActivity.this::finishAuthentication);
+                            } catch (IOException error) {
+                                runOnUiThread(() -> {
+                                    setBusy(false);
+                                    if (supabase.isSignedIn()) {
+                                        finishAuthentication();
+                                        toast(error.getMessage());
+                                    } else {
+                                        renderLogin(error.getMessage());
+                                    }
+                                });
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onAuthenticationError(
+                            int errorCode, CharSequence errorString) {
+                        super.onAuthenticationError(errorCode, errorString);
+                        if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                                && errorCode != BiometricPrompt.ERROR_USER_CANCELED) {
+                                toast("No se pudo verificar tu identidad. Puedes usar tu contraseña.");
+                        }
+                    }
+                });
+        prompt.authenticate(
+                biometricPromptInfo(
+                        "Entrar con biometría",
+                        "Confirma tu identidad para abrir tu sesión."),
+                new BiometricPrompt.CryptoObject(cipher));
+    }
+
+    private void offerBiometricSetup() {
+        if (supabase.isAnonymous()
+                || supabase.hasBiometricSession()
+                || !isBiometricAvailable()) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Activar acceso con biometría")
+                .setMessage(
+                        "Podrás volver a entrar en esta cuenta usando la huella "
+                                + "o el rostro configurado en este dispositivo. "
+                                + "Tu contraseña seguirá disponible.")
+                .setNegativeButton("Ahora no", null)
+                .setPositiveButton("Activar", (dialog, which) -> beginBiometricEnrollment())
+                .show();
+    }
+
+    private void beginBiometricEnrollment() {
+        final Cipher cipher;
+        try {
+            cipher = supabase.createBiometricEnrollmentCipher();
+        } catch (IOException error) {
+            toast(error.getMessage());
+            return;
+        }
+
+        BiometricPrompt prompt = new BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(
+                            BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        try {
+                            BiometricPrompt.CryptoObject cryptoObject =
+                                    result.getCryptoObject();
+                            if (cryptoObject == null || cryptoObject.getCipher() == null) {
+                                throw new IOException(
+                                        "No se pudo preparar la sesión biométrica.");
+                            }
+                            Cipher authenticatedCipher = cryptoObject.getCipher();
+                            supabase.enableBiometricLogin(authenticatedCipher);
+                            toast("Acceso biométrico activado en este dispositivo.");
+                        } catch (IOException error) {
+                            toast(error.getMessage());
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationError(
+                            int errorCode, CharSequence errorString) {
+                        super.onAuthenticationError(errorCode, errorString);
+                        if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                                && errorCode != BiometricPrompt.ERROR_USER_CANCELED) {
+                            toast("No se pudo activar el acceso biométrico.");
+                        }
+                    }
+                });
+        prompt.authenticate(
+                biometricPromptInfo(
+                        "Activar acceso con biometría",
+                        "Confirma para proteger tu sesión en este dispositivo."),
+                new BiometricPrompt.CryptoObject(cipher));
     }
 
     private void renderShell() {

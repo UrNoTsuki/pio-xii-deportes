@@ -45,6 +45,18 @@ La guía tiene cinco pasos y también se puede volver a abrir desde **Ver tutori
 
 El modo invitado **puede modificar los datos compartidos**. No es un modo de solo lectura: puede afectar al inventario, los préstamos, el calendario y los resultados deportivos, según las políticas de Supabase configuradas para la aplicación.
 
+### Acceso biométrico en Android
+
+La aplicación Android nativa permite activar el acceso biométrico después de iniciar sesión con una cuenta normal. La huella o el rostro desbloquean una clave local protegida por Android Keystore; esa clave protege el token de renovación de Supabase cifrado en el dispositivo. Al volver a entrar, Android solicita la biometría y la app renueva la sesión con Supabase. Los tokens renovados se vuelven a cifrar. La biometría nunca se envía al servidor.
+
+Esta función es opcional, solo para la app Android y solo está disponible si el dispositivo ofrece biometría fuerte configurada. La contraseña sigue disponible como alternativa. Cerrar sesión elimina la sesión biométrica local; añadir o cambiar las huellas puede invalidar su clave y requerir que se vuelva a iniciar sesión con contraseña y se active de nuevo. El acceso de invitados no guarda una sesión biométrica.
+
+Esto es un desbloqueo local de una sesión existente, no un passkey ni una autenticación biométrica de Supabase. La página Streamlit conserva su propio flujo de correo y contraseña.
+
+### Release Android independiente
+
+La edición **Zona Deportiva Pio XII** usa el identificador `com.UrNoTsuki.PIOXII.v2` y puede instalarse junto a la aplicación anterior. Es una aplicación separada: no actualiza la versión 1.7 ni hereda sus datos locales. Su firma usa una clave nueva, guardada localmente en `app/android-v2.keystore`; las contraseñas se configuran en `app/keystore-v2.properties`, creado a partir de [`keystore-v2.properties.example`](app/keystore-v2.properties.example). No publiques ni compartas esos archivos: conserva copias seguras de la clave y sus contraseñas para poder firmar futuras actualizaciones de esta edición.
+
 ## Archivos principales
 
 | Archivo | Responsabilidad |
@@ -57,6 +69,9 @@ El modo invitado **puede modificar los datos compartidos**. No es un modo de sol
 | [`pio-xii-deportes.html`](pio-xii-deportes.html) | Vista HTML estática de consulta; no se conecta a Supabase ni representa datos actuales. |
 | [`manifest.json`](manifest.json) | Metadatos de instalación e icono. No se debe asumir que la aplicación web lo esté usando: comprueba que esté enlazado y servido antes de probar una instalación como aplicación. |
 | [`requirements.txt`](requirements.txt) | Dependencias de Python necesarias para ejecutar el proyecto. |
+| [`LauncherActivity.java`](app/app/src/main/java/com/UrNoTsuki/PIOXII/LauncherActivity.java) | Interfaz nativa Android, formularios y solicitudes de autenticación biométrica. |
+| [`SupabaseClient.java`](app/app/src/main/java/com/UrNoTsuki/PIOXII/SupabaseClient.java) | Cliente REST de Supabase para la app Android y renovación de sesión. |
+| [`BiometricSessionStore.java`](app/app/src/main/java/com/UrNoTsuki/PIOXII/BiometricSessionStore.java) | Cifrado local del token de renovación y protección de la clave con Android Keystore. |
 
 La lógica visual y las operaciones de datos siguen en gran parte dentro de `app.py`. [`app_helpers.py`](app_helpers.py) contiene las transformaciones que conviene poder probar sin iniciar Streamlit ni conectarse a Supabase. Esta separación es intencionalmente pequeña; no implica que la aplicación ya tenga capas independientes para todas sus secciones.
 

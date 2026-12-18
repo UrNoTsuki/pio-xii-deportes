@@ -7,6 +7,8 @@ __pycache__/
 /app/app/build/
 /app/android.keystore
 /app/keystore.properties
+/app/android-v2.keystore
+/app/keystore-v2.properties
 /app/supabase.properties
 /app/local.properties
 /app/*.apk

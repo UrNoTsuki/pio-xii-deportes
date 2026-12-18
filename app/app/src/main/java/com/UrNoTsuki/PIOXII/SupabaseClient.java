@@ -16,13 +16,17 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
+import javax.crypto.Cipher;
+
 final class SupabaseClient {
     private static final int CONNECT_TIMEOUT_MS = 15000;
     private static final int READ_TIMEOUT_MS = 20000;
 
     private final String baseUrl;
     private final String publicKey;
+    private final BiometricSessionStore biometricSessionStore;
     private JSONObject session;
+    private byte[] biometricDataKey;
 
     SupabaseClient(Context context) throws IOException {
         baseUrl = BuildConfig.SUPABASE_URL.replaceAll("/+$", "");
@@ -30,10 +34,7 @@ final class SupabaseClient {
         if (baseUrl.isEmpty() || publicKey.isEmpty()) {
             throw new IOException("Falta la configuración de Supabase.");
         }
-        context.getSharedPreferences("secure_session", Context.MODE_PRIVATE)
-                .edit()
-                .clear()
-                .apply();
+        biometricSessionStore = new BiometricSessionStore(context);
     }
 
     boolean isSignedIn() {
@@ -50,10 +51,53 @@ final class SupabaseClient {
         return user == null ? "" : user.optString("email", "");
     }
 
+    boolean isAnonymous() {
+        JSONObject user = session == null ? null : session.optJSONObject("user");
+        return user != null && user.optBoolean("is_anonymous", false);
+    }
+
+    boolean hasBiometricSession() {
+        return biometricSessionStore.hasSavedSession();
+    }
+
+    Cipher createBiometricEnrollmentCipher() throws IOException {
+        return biometricSessionStore.createEnrollmentCipher();
+    }
+
+    Cipher createBiometricUnlockCipher() throws IOException {
+        return biometricSessionStore.createUnlockCipher();
+    }
+
+    void enableBiometricLogin(Cipher authenticatedCipher) throws IOException {
+        if (!isSignedIn() || isAnonymous()) {
+            throw new IOException("Inicia sesión con tu cuenta para activar esta opción.");
+        }
+        biometricDataKey = biometricSessionStore.saveSession(
+                authenticatedCipher, session.optString("refresh_token"));
+    }
+
+    void signInWithBiometric(Cipher authenticatedCipher) throws IOException {
+        byte[] dataKey = biometricSessionStore.unlockDataKey(authenticatedCipher);
+        String refreshToken = biometricSessionStore.readRefreshToken(dataKey);
+        biometricDataKey = dataKey;
+        try {
+            saveSession(requestAuth(
+                    "token?grant_type=refresh_token",
+                    json("refresh_token", refreshToken)));
+        } catch (IOException error) {
+            if (!isSignedIn()) {
+                biometricDataKey = null;
+            }
+            throw error;
+        }
+    }
+
     void signIn(String email, String password) throws IOException {
         saveSession(requestAuth(
                 "token?grant_type=password",
                 json("email", email.trim(), "password", password)));
+        biometricSessionStore.clearSavedSession();
+        biometricDataKey = null;
     }
 
     boolean signUp(String email, String password) throws IOException {
@@ -63,11 +107,15 @@ final class SupabaseClient {
             return false;
         }
         saveSession(response);
+        biometricSessionStore.clearSavedSession();
+        biometricDataKey = null;
         return true;
     }
 
     void signInAnonymously() throws IOException {
         saveSession(requestAuth("signup", json("data", new JSONObject())));
+        biometricSessionStore.clearSavedSession();
+        biometricDataKey = null;
     }
 
     void signOut() throws IOException {
@@ -80,6 +128,14 @@ final class SupabaseClient {
             }
         }
         session = null;
+        biometricDataKey = null;
+        try {
+            biometricSessionStore.clear();
+        } catch (IOException error) {
+            if (failure == null) {
+                failure = error;
+            }
+        }
         if (failure != null) {
             throw failure;
         }
@@ -231,6 +287,16 @@ final class SupabaseClient {
             throw new IOException("Supabase no devolvió una sesión válida.");
         }
         session = value;
+        if (biometricDataKey != null) {
+            try {
+                biometricSessionStore.updateRefreshToken(
+                        biometricDataKey, value.optString("refresh_token"));
+            } catch (IOException error) {
+                biometricDataKey = null;
+                biometricSessionStore.clearSavedSession();
+                throw error;
+            }
+        }
     }
 
     private JSONObject json(Object... pairs) {
